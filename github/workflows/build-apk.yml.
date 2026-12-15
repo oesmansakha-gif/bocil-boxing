@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#09090b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="BOCIL RANDOM BOXING SIMULATOR">
+    <title>BOCIL RANDOM BOXING SIMULATOR — 3D Ultra-Realistic Boxing</title>
+
+    <!-- PWA Manifest Data URI for Google Play Store / TWA / PWABuilder -->
+    <link rel="manifest" id="pwa-manifest-link" href='data:application/manifest+json,{"name":"BOCIL RANDOM BOXING SIMULATOR","short_name":"Bocil Boxing Sim","description":"Game Simulator Tinju 3D Ultra-Realistis dengan 9 Karakter Unik & 4 Arena","start_url":".","display":"fullscreen","orientation":"landscape","background_color":"#09090b","theme_color":"#dc2626","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 512 512%27%3E%3Crect width=%27512%27 height=%27512%27 rx=%27110%27 fill=%27%23111827%27/%3E%3Ccircle cx=%27256%27 cy=%27256%27 r=%27200%27 fill=%27%23dc2626%27/%3E%3Cpath d=%27M165 230c0-55 40-95 95-95s95 40 95 95v55c0 45-35 80-80 80h-30c-45 0-80-35-80-80v-55z%27 fill=%27%23facc15%27/%3E%3Crect x=%27185%27 y=%27335%27 width=%27142%27 height=%2742%27 rx=%2714%27 fill=%27%2318181b%27/%3E%3C/svg%3E","sizes":"512x512","type":"image/svg+xml","purpose":"any maskable"}]}'>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #09090b;
+            font-family: 'Inter', sans-serif;
+            color: #ffffff;
+        }
+        .font-arcade {
+            font-family: 'Black Ops One', cursive;
+            letter-spacing: 0.04em;
+        }
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+        .ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .pointer-auto {
+            pointer-events: auto;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(24, 24, 27, 0.85);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #ef4444;
+            border-radius: 9999px;
+        }
+        .punch-btn {
+            transition: transform 0.06s ease, filter 0.1s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.7), 0 8px 18px rgba(0, 0, 0, 0.55);
+        }
+        .punch-btn:active, .punch-btn.active-key {
+            transform: translateY(4px) scale(0.95);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.7);
+            filter: brightness(1.22);
+        }
+        @keyframes titlePulse {
+            0%, 100% { text-shadow: 0 0 14px rgba(239, 68, 68, 0.85), 0 4px 0 #7f1d1d; }
+            50% { text-shadow: 0 0 28px rgba(250, 204, 21, 0.95), 0 4px 0 #7f1d1d; }
+        }
+        .title-glow {
+            animation: titlePulse 2.4s infinite ease-in-out;
+        }
+        @keyframes damageFlash {
+            0% { opacity: 0.55; }
+            100% { opacity: 0; }
+        }
+        .damage-vignette {
+            background: radial-gradient(circle, transparent 48%, rgba(220, 38, 38, 0.82) 100%);
+            animation: damageFlash 0.35s ease-out forwards;
+        }
+        @keyframes impactPop {
+            0% { transform: scale(0.5) rotate(-6deg); opacity: 0; }
+            45% { transform: scale(1.18) rotate(2deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 0; }
+        }
+        .impact-text-anim {
+            animation: impactPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Fullscreen 3D WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Damage Screen Vignette -->
+    <div id="damage-overlay" class="fixed inset-0 z-20 pointer-events-none opacity-0"></div>
+
+    <!-- Floating Comic/Broadcast Impact Text -->
+    <div id="impact-popup" class="fixed inset-0 z-20 pointer-events-none flex items-center justify-center">
+        <div id="impact-word" class="font-arcade text-4xl sm:text-6xl text-amber-300 drop-shadow-[0_5px_0_#991b1b] opacity-0"></div>
+    </div>
+
+    <!-- Real-Time FPS & Graphics Quality Badge -->
+    <div class="fixed top-2 left-2 z-30 pointer-none flex items-center gap-1.5 bg-black/75 border border-zinc-800 px-2.5 py-1 rounded-full text-[10px] font-bold backdrop-blur-sm">
+        <span id="fps-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="fps-counter" class="text-emerald-300 font-mono">60 FPS</span>
+        <span class="text-zinc-600">|</span>
+        <span id="corner-gfx-label" class="text-amber-400 uppercase">HIGH</span>
+    </div>
+
+    <!-- MAIN UI OVERLAY LAYER -->
+    <div class="ui-layer flex flex-col justify-between">
+
+        <!-- ==================== 1. MAIN MENU & INTERACTIVE 3D STUDIO ==================== -->
+        <div id="screen-menu" class="pointer-auto fixed inset-0 flex flex-col justify-between p-3 sm:p-5 bg-gradient-to-r from-zinc-950/90 via-zinc-950/35 to-zinc-950/90 overflow-y-auto">
+            
+            <!-- Top Header Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-5 sm:pt-0 border-b border-zinc-800/80 pb-2.5">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-red-600 text-white font-arcade text-xs px-2.5 py-1 rounded-lg shadow">3D</div>
+                    <div>
+                        <h1 class="font-arcade text-lg sm:text-2xl md:text-3xl text-white title-glow leading-none">
+                            BOCIL RANDOM <span class="text-amber-400">BOXING SIMULATOR</span>
+                        </h1>
+                        <p class="text-[10px] sm:text-xs text-zinc-400">Ultra-Realistic Human Anatomy • 9 Petarung • 4 Arena Tinju</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openModal('modal-graphics')" class="flex items-center gap-1.5 bg-zinc-900/95 hover:bg-zinc-800 border border-amber-500/50 text-amber-400 px-3 py-2 rounded-xl text-xs font-bold shadow-lg transition">
+                        <span>⚙️ Grafis: <span id="badge-gfx-level" class="text-white uppercase">HIGH</span></span>
+                    </button>
+
+                    <button onclick="openModal('modal-controls')" class="bg-zinc-900/95 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 px-3 py-2 rounded-xl text-xs font-bold transition">
+                        🎮 Kontrol
+                    </button>
+
+                    <button onclick="openModal('modal-playstore')" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-lg transition">
+                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M3 20.5v-17c0-.83.94-1.3 1.6-.8l14 8.5c.6.37.6 1.23 0 1.6l-14 8.5c-.66.5-1.6.03-1.6-.8z"/></svg>
+                        <span>Siap Play Store (.AAB)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Interactive Workspace: Left Roster | Center Live 3D Studio | Right Stats & Arenas -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 my-auto py-2 flex-1 items-center">
+                
+                <!-- Left Column: 9 Fighters Roster (4 cols) -->
+                <div class="lg:col-span-4 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl p-3 backdrop-blur-md">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-black uppercase tracking-wider text-zinc-300">1. Pilih Petarung (9 Karakter)</span>
+                        <span class="text-[10px] text-emerald-400 font-bold">*Si Culun &amp; Iki = Pemula</span>
+                    </div>
+                    <div id="roster-grid" class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                        <!-- Populated by JS -->
+                    </div>
+                    <div class="mt-2.5 pt-2 border-t border-zinc-800 flex items-center justify-between text-[11px] text-zinc-400">
+                        <span>🔄 Geser 3D untuk memutar tubuh</span>
+                        <button onclick="randomizeGloves()" class="text-amber-400 font-bold hover:underline">🥊 Ganti Warna Sarung</button>
+                    </div>
+                </div>
+
+                <!-- Center Column: Transparent Live 3D Preview Stage (4 cols) -->
+                <div id="studio-drag-zone" class="lg:col-span-4 h-56 sm:h-72 lg:h-full min-h-[235px] rounded-2xl border border-white/10 flex flex-col justify-between p-3 cursor-grab active:cursor-grabbing relative">
+                    <div class="flex justify-between items-center">
+                        <span class="bg-black/65 backdrop-blur-sm border border-white/15 text-[10px] font-bold px-2.5 py-1 rounded-full text-zinc-200">
+                            PREVIEW 3D INTERAKTIF • DRAG ROTATE
+                        </span>
+                        <button onclick="toggleAudio()" id="btn-audio-menu" class="bg-black/65 border border-white/15 text-[10px] font-bold px-2.5 py-1 rounded-full text-amber-400">
+                            🔊 SFX ON
+                        </button>
+                    </div>
+                    <div class="text-center pointer-events-none">
+                        <span id="preview-height-tag" class="bg-black/75 text-amber-300 text-[11px] font-bold px-3.5 py-1 rounded-full border border-amber-500/40 shadow">
+                            187 cm • Sedikit Hitam &amp; Kekar Atletis
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Right Column: Selected Fighter Bio, Stats & 4 Arenas (4 cols) -->
+                <div class="lg:col-span-4 bg-zinc-950/85 border border-zinc-800/90 rounded-2xl p-3.5 backdrop-blur-md flex flex-col gap-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span id="char-badge" class="inline-block text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-600 text-white mb-1">TALL ATHLETE</span>
+                            <h2 id="char-name" class="font-arcade text-2xl text-white leading-none">WAFI</h2>
+                            <p id="char-build" class="text-[11px] text-amber-400 font-semibold mt-1">187 cm • Sedikit Hitam • Power 99</p>
+                        </div>
+                        <div class="text-right space-y-1">
+                            <div>
+                                <label class="text-[9px] text-zinc-400 block uppercase font-bold">Lawan AI</label>
+                                <select id="opponent-select" onchange="onOpponentChange()" class="bg-zinc-900 border border-zinc-700 text-xs font-bold text-white rounded-lg px-2 py-1 focus:outline-none focus:border-amber-500">
+                                    <!-- Populated by JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[9px] text-zinc-400 block uppercase font-bold">Level AI</label>
+                                <select id="difficulty-select" onchange="onDifficultyChange()" class="bg-zinc-900 border border-zinc-700 text-[11px] font-bold text-amber-300 rounded-lg px-2 py-1 focus:outline-none">
+                                    <option value="easy">Easy (Pemula)</option>
+                                    <option value="normal" selected>Normal</option>
+                                    <option value="hard">Hard (Agresif)</option>
+                                    <option value="pro">Pro (Juara Dunia)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p id="char-desc" class="text-[11px] text-zinc-300 leading-relaxed bg-zinc-900/90 p-2 rounded-xl border border-zinc-800">
+                        Deskripsi karakter...
+                    </p>
+
+                    <!-- Stat Bars (Power scaled to 150 to showcase Ariq's 145 Power!) -->
+                    <div class="grid grid-cols-3 gap-2 text-[10px]">
+                        <div class="bg-zinc-900/90 p-2 rounded-xl border border-zinc-800">
+                            <div class="flex justify-between font-bold mb-1">
+                                <span class="text-zinc-400">POWER</span>
+                                <span id="stat-power-val" class="text-red-400">99</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                                <div id="stat-power-bar" class="h-full bg-red-500 rounded-full" style="width: 66%"></div>
+                            </div>
+                        </div>
+                        <div class="bg-zinc-900/90 p-2 rounded-xl border border-zinc-800">
+                            <div class="flex justify-between font-bold mb-1">
+                                <span class="text-zinc-400">SPEED</span>
+                                <span id="stat-speed-val" class="text-sky-400">82</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                                <div id="stat-speed-bar" class="h-full bg-sky-400 rounded-full" style="width: 82%"></div>
+                            </div>
+                        </div>
+                        <div class="bg-zinc-900/90 p-2 rounded-xl border border-zinc-800">
+                            <div class="flex justify-between font-bold mb-1">
+                                <span class="text-zinc-400">STAMINA</span>
+                                <span id="stat-stamina-val" class="text-emerald-400">90</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                                <div id="stat-stamina-bar" class="h-full bg-emerald-400 rounded-full" style="width: 90%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="beginner-tip-box" class="hidden bg-emerald-950/90 border border-emerald-500/50 rounded-xl p-2 text-[11px] text-emerald-200">
+                        👓 <b>Mode Ramah Pemula Aktif:</b> Karakter ini memiliki auto-guard ringan, regenerasi stamina 2x lebih cepat, AI lawan disesuaikan untuk pemula, dan postur pendek yang sulit dijangkau jab tinggi!
+                    </div>
+
+                    <!-- 4 Boxing Arenas Selector -->
+                    <div>
+                        <span class="text-[11px] font-black uppercase tracking-wider text-zinc-400 block mb-1.5">2. Pilih Tempat Boxing (4 Arena)</span>
+                        <div id="arena-list" class="grid grid-cols-2 gap-1.5">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Start Match Bar -->
+            <div class="pt-2 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
+                <div class="text-[11px] text-zinc-400">
+                    Package Android: <code class="text-emerald-400">com.bocilrandom.boxingsimulator</code> • Arena: <b id="selected-arena-footer" class="text-amber-400">1. Gelanggang Kampung</b>
+                </div>
+                <button onclick="startMatch()" class="w-full sm:w-auto ml-auto bg-gradient-to-r from-red-600 via-amber-600 to-emerald-600 hover:brightness-110 text-white font-arcade text-lg sm:text-xl px-8 py-3 rounded-2xl shadow-[0_5px_0_#7f1d1d] active:translate-y-1 transition">
+                    MULAI BERTARUNG 🥊
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== 2. IN-GAME HUD & TOUCH CONTROLS ==================== -->
+        <div id="screen-hud" class="hidden fixed inset-0 flex flex-col justify-between p-2.5 sm:p-4">
+            
+            <!-- TOP HUD -->
+            <div class="w-full max-w-5xl mx-auto pt-4 sm:pt-0">
+                <div class="flex items-center justify-between gap-2 sm:gap-4 bg-zinc-950/85 border border-zinc-800/90 backdrop-blur-md px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl shadow-2xl">
+                    
+                    <!-- Player 1 (Left) -->
+                    <div class="flex-1">
+                        <div class="flex items-center justify-between mb-1">
+                            <span id="hud-p1-name" class="font-arcade text-sm sm:text-lg text-amber-400 truncate">WAFI</span>
+                            <span id="hud-p1-hp-text" class="text-xs font-black text-white">100%</span>
+                        </div>
+                        <div class="w-full h-2.5 sm:h-3.5 bg-zinc-800 rounded-full overflow-hidden p-0.5 border border-zinc-700">
+                            <div id="hud-p1-hp" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 rounded-full transition-all duration-150" style="width: 100%"></div>
+                        </div>
+                        <div class="flex items-center gap-1.5 mt-1">
+                            <div class="flex-1 h-1.5 bg-zinc-900 rounded-full overflow-hidden">
+                                <div id="hud-p1-stam" class="h-full bg-sky-400 rounded-full transition-all duration-100" style="width: 100%"></div>
+                            </div>
+                            <div class="w-1/3 h-1.5 bg-zinc-900 rounded-full overflow-hidden" title="Rage Meter">
+                                <div id="hud-p1-rage" class="h-full bg-gradient-to-r from-amber-500 to-rose-500 rounded-full transition-all duration-150" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Center Round, Timer & Pause -->
+                    <div class="flex flex-col items-center px-2 sm:px-4">
+                        <span id="hud-round" class="text-[10px] sm:text-xs font-black uppercase tracking-widest text-red-500">RONDE 1/3</span>
+                        <span id="hud-timer" class="font-arcade text-xl sm:text-3xl text-white leading-none my-0.5">01:30</span>
+                        <div class="flex items-center gap-1 mt-0.5">
+                            <button onclick="cycleCameraAngle()" class="pointer-auto bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold px-2 py-0.5 rounded-full text-amber-300" title="Ganti Kamera">
+                                🎥 CAM
+                            </button>
+                            <button onclick="pauseGame()" class="pointer-auto bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full text-zinc-200">
+                                ❚❚ JEDA
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Opponent AI (Right) -->
+                    <div class="flex-1 text-right">
+                   
